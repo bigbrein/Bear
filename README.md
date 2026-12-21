@@ -6,7 +6,7 @@ FFmpeg under the hood, via [youtubedl-android](https://github.com/JunkFood02/you
 
 Target sites: YouTube, TikTok, Instagram, X, Pinterest, Reddit (anything yt-dlp supports should work).
 
-## Status: phase 2 (MVP)
+## Status: phase 3 (playlists)
 
 - Paste a link, or share one to Bear from another app
 - Preview of the link (title, thumbnail, length, playlist size) before downloading
@@ -16,7 +16,8 @@ Target sites: YouTube, TikTok, Instagram, X, Pinterest, Reddit (anything yt-dlp 
 - Download queue that runs in the background (foreground service) with a progress
   notification, a Cancel action and a "finished"/"failed" notification per download
 - Cancel, retry and remove per download; "Clear finished"
-- Playlist links download every item into a folder named after the playlist, showing
+- Choose which playlist items to download: tick them, or type numbers like `1-20, 35`
+- Playlist links download the chosen items into a folder named after the playlist, showing
   "Item 3/20"; unavailable items are skipped and everything else is kept
   (a `watch?v=…&list=…` link downloads just that one video)
 - yt-dlp updates itself to the nightly build once a day, plus a manual "Update yt-dlp" button
@@ -24,13 +25,13 @@ Target sites: YouTube, TikTok, Instagram, X, Pinterest, Reddit (anything yt-dlp 
 - Files are saved to `Download/Bear`
 
 Known limits for now: the queue isn't saved if Android kills the app, one download at a
-time, no history after the queue is cleared, no cookies/login, no playlist item selection.
+time, no history after the queue is cleared, no cookies/login.
 
 ## Roadmap
 
 1. ~~Proof of concept~~
 2. ~~MVP: background downloads with notifications, queue, format/quality picker~~
-3. Playlists: choose which items to download
+3. ~~Playlists: choose which items to download~~
 4. Polish: history, presets, cookies (for Instagram/X/private content), subtitles, settings
 5. Signed release APKs on GitHub Releases
 

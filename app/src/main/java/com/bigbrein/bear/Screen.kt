@@ -71,6 +71,12 @@ fun BearScreen(vm: MainViewModel) {
 
     LaunchedEffect(Unit) { vm.messages.collect { snackbar.showSnackbar(it) } }
 
+    val playlist = s.info
+    if (s.pickerOpen && playlist != null) {
+        PlaylistPicker(playlist, s.selected, onSelect = vm::setSelected, onDone = { vm.setPickerOpen(false) })
+        return
+    }
+
     Scaffold(
         topBar = { TopAppBar(title = { Text("Bear") }) },
         snackbarHost = { SnackbarHost(snackbar) },
@@ -102,13 +108,13 @@ fun BearScreen(vm: MainViewModel) {
                 },
             )
 
-            if (s.url.isNotBlank()) PreviewCard(s)
+            if (s.url.isNotBlank()) PreviewCard(s, onChooseItems = { vm.setPickerOpen(true) })
 
             OptionsSection(s.options, s.info, vm::setOptions)
 
             Button(
                 onClick = vm::download,
-                enabled = s.engineReady && s.url.isNotBlank(),
+                enabled = s.canDownload,
                 modifier = Modifier.fillMaxWidth(),
             ) {
                 Text(if (s.engineReady) "Download" else "Starting engine…")
@@ -177,7 +183,7 @@ private fun BatteryHint() {
 }
 
 @Composable
-private fun PreviewCard(s: UiState) {
+private fun PreviewCard(s: UiState, onChooseItems: () -> Unit) {
     Card(Modifier.fillMaxWidth()) {
         when {
             s.info != null -> Row(Modifier.padding(12.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -186,13 +192,18 @@ private fun PreviewCard(s: UiState) {
                     Text(s.info.title, style = MaterialTheme.typography.titleSmall, maxLines = 2,
                         overflow = TextOverflow.Ellipsis)
                     val details = buildList {
-                        if (s.info.isPlaylist) add("Playlist · ${s.info.entryCount} items")
+                        if (s.info.isPlaylist) add("Playlist · ${s.info.entries.size} items")
                         s.info.uploader?.let { add(it) }
                         s.info.durationSeconds?.takeIf { it > 0 }?.let { add(formatDuration(it.toLong())) }
                         s.info.site?.let { add(it) }
                     }
                     Text(details.joinToString(" · "), style = MaterialTheme.typography.bodySmall, maxLines = 2,
                         overflow = TextOverflow.Ellipsis)
+                    if (s.info.entries.isNotEmpty()) {
+                        TextButton(onClick = onChooseItems) {
+                            Text("Choose items (${s.selected.size} of ${s.info.entries.size})")
+                        }
+                    }
                 }
             }
             s.fetching -> Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -263,7 +274,7 @@ private fun OptionsSection(
 }
 
 @Composable
-private fun Thumbnail(url: String?, modifier: Modifier) {
+internal fun Thumbnail(url: String?, modifier: Modifier) {
     val shaped = modifier.clip(RoundedCornerShape(8.dp))
     if (url == null) {
         Box(shaped.background(MaterialTheme.colorScheme.surfaceVariant))

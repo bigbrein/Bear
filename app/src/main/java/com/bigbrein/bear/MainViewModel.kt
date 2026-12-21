@@ -16,6 +16,9 @@ import java.util.UUID
 data class UiState(
     val url: String = "",
     val info: MediaInfo? = null,
+    /** Chosen playlist positions (1-based). Only meaningful when [info] is a playlist. */
+    val selected: Set<Int> = emptySet(),
+    val pickerOpen: Boolean = false,
     val fetching: Boolean = false,
     val fetchError: String? = null,
     val options: DownloadOptions = DownloadOptions(),
@@ -23,7 +26,11 @@ data class UiState(
     val engineError: String? = null,
     val ytDlpVersion: String = "",
     val updating: Boolean = false,
-)
+) {
+    val canDownload: Boolean
+        get() = engineReady && url.isNotBlank() &&
+            (info == null || info.entries.isEmpty() || selected.isNotEmpty())
+}
 
 class MainViewModel(app: Application) : AndroidViewModel(app) {
     private val _state = MutableStateFlow(UiState(options = Prefs.load(app)))
@@ -55,7 +62,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
 
     fun setUrl(url: String) {
         if (url == _state.value.url) return
-        _state.update { it.copy(url = url, info = null, fetchError = null) }
+        _state.update { it.copy(url = url, info = null, selected = emptySet(), pickerOpen = false, fetchError = null) }
         scheduleFetch(600)
     }
 
@@ -81,7 +88,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             _state.update { it.copy(fetching = true, fetchError = null) }
             try {
                 val info = Engine.fetchInfo(getApplication(), url, pid)
-                if (_state.value.url.trim() == url) _state.update { it.copy(info = info, fetching = false) }
+                if (_state.value.url.trim() == url) _state.update { it.copy(info = info, selected = info.defaultSelection(), fetching = false) }
             } catch (e: kotlinx.coroutines.CancellationException) {
                 throw e
             } catch (e: Exception) {
@@ -94,6 +101,9 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
+    fun setSelected(items: Set<Int>) = _state.update { it.copy(selected = items) }
+    fun setPickerOpen(open: Boolean) = _state.update { it.copy(pickerOpen = open) }
+
     fun setOptions(change: (DownloadOptions) -> DownloadOptions) {
         _state.update { it.copy(options = change(it.options)) }
         Prefs.save(getApplication(), _state.value.options)
@@ -102,18 +112,21 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     fun download() {
         val s = _state.value
         val url = s.url.trim()
-        if (!s.engineReady || url.isBlank()) return
+        if (!s.canDownload) return
+        val entries = s.info?.entries.orEmpty()
         val task = DownloadTask(
             id = UUID.randomUUID().toString(),
             url = url,
             title = s.info?.title ?: url,
             thumbnail = s.info?.thumbnail,
             options = s.options,
+            playlistItems = if (entries.isEmpty() || s.selected.size == entries.size) null
+                else ItemSelection.format(s.selected),
         )
         DownloadQueue.enqueue(getApplication(), task)
         fetchJob?.cancel()
         fetchProcessId?.let { Engine.cancel(it) }
-        _state.update { it.copy(url = "", info = null, fetching = false, fetchError = null) }
+        _state.update { it.copy(url = "", info = null, selected = emptySet(), fetching = false, fetchError = null) }
         _messages.tryEmit("Added to queue")
     }
 

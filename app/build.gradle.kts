@@ -12,8 +12,8 @@ android {
         applicationId = "com.bigbrein.bear"
         minSdk = 29 // Android 10
         targetSdk = 35
-        versionCode = 2
-        versionName = "0.2.0"
+        versionCode = 3
+        versionName = "0.3.0"
     }
 
     // One APK per CPU type keeps size down (the Python + FFmpeg bundle is large).
@@ -67,5 +67,6 @@ dependencies {
     implementation("androidx.compose.ui:ui")
     implementation("androidx.compose.material3:material3")
     implementation("androidx.compose.ui:ui-tooling-preview")
+    testImplementation("junit:junit:4.13.2")
     debugImplementation("androidx.compose.ui:ui-tooling")
 }

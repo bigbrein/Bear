@@ -8,6 +8,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
+import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File
 
@@ -106,13 +107,8 @@ object Engine {
                 thumbnail = thumbs.getJSONObject(thumbs.length() - 1).str("url")
             }
         }
-        if (thumbnail == null && entries != null && entries.length() > 0) {
-            val first = entries.getJSONObject(0)
-            thumbnail = first.str("thumbnail")
-                ?: first.optJSONArray("thumbnails")?.let { t ->
-                    if (t.length() > 0) t.getJSONObject(t.length() - 1).str("url") else null
-                }
-        }
+        val playlistEntries = if (isPlaylist && entries != null) parseEntries(entries) else emptyList()
+        if (thumbnail == null) thumbnail = playlistEntries.firstNotNullOfOrNull { it.thumbnail }
 
         val duration = j.optDouble("duration", Double.NaN)
         return MediaInfo(
@@ -122,10 +118,27 @@ object Engine {
             durationSeconds = if (duration.isNaN()) null else duration.toInt(),
             site = j.str("extractor_key"),
             isPlaylist = isPlaylist,
-            entryCount = entries?.length() ?: j.optInt("playlist_count", 0),
+            entries = playlistEntries,
             heights = heights.sortedDescending(),
         )
     }
+
+    private fun parseEntries(entries: JSONArray): List<PlaylistEntry> =
+        (0 until entries.length()).map { i ->
+            val e = entries.optJSONObject(i) // null when yt-dlp couldn't read the item
+            val title = e?.str("title")
+            val thumbs = e?.optJSONArray("thumbnails")
+            val duration = e?.optDouble("duration", Double.NaN) ?: Double.NaN
+            PlaylistEntry(
+                index = i + 1,
+                title = title ?: e?.str("id") ?: "Unavailable item",
+                uploader = e?.str("uploader") ?: e?.str("channel"),
+                // Lists run from smallest to largest; the smallest is plenty for a list row.
+                thumbnail = e?.str("thumbnail") ?: thumbs?.optJSONObject(0)?.str("url"),
+                durationSeconds = if (duration.isNaN()) null else duration.toInt(),
+                unavailable = e == null || title == "[Private video]" || title == "[Deleted video]",
+            )
+        }
 
     fun workDir(context: Context, processId: String) =
         File(context.cacheDir, "downloads/$processId")
@@ -138,6 +151,7 @@ object Engine {
         context: Context,
         url: String,
         options: DownloadOptions,
+        playlistItems: String?,
         processId: String,
         onProgress: (percent: Float, etaSeconds: Long, line: String) -> Unit,
     ): File = withContext(Dispatchers.IO) {
@@ -146,8 +160,10 @@ object Engine {
 
         val request = YoutubeDLRequest(url).apply {
             addOption("-P", workDir.absolutePath)
-            // Playlist items go into a folder named after the playlist; single items don't.
-            addOption("-o", "%(playlist_title&{}/|)s%(title).150B [%(id)s].%(ext)s")
+            // Playlist items go into a folder named after the playlist; single items go in ".".
+            // The slash must stay outside %(...): yt-dlp replaces slashes that come from fields.
+            addOption("-o", "%(playlist_title,playlist_id|.).120B/%(title).150B [%(id)s].%(ext)s")
+            playlistItems?.let { addOption("--playlist-items", it) }
             // A "watch?v=...&list=..." link downloads just that video. A pure playlist link
             // still downloads the whole playlist.
             addOption("--no-playlist")

@@ -95,7 +95,7 @@ class DownloadService : Service() {
 
         var lastNotify = 0L
         try {
-            val dir = Engine.download(this, task.url, task.options, id) { p, eta, line ->
+            val dir = Engine.download(this, task.url, task.options, task.playlistItems, id) { p, eta, line ->
                 if (DownloadQueue.isCancelRequested(id)) Engine.cancel(id)
                 val item = itemRegex.find(line)?.let { "${it.groupValues[1]}/${it.groupValues[2]}" }
                 DownloadQueue.update(id) {

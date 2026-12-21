@@ -28,6 +28,16 @@ data class DownloadOptions(
     }
 }
 
+/** [index] is the 1-based position in the playlist, which is what yt-dlp selects by. */
+data class PlaylistEntry(
+    val index: Int,
+    val title: String,
+    val uploader: String?,
+    val thumbnail: String?,
+    val durationSeconds: Int?,
+    val unavailable: Boolean,
+)
+
 data class MediaInfo(
     val title: String,
     val uploader: String?,
@@ -35,10 +45,13 @@ data class MediaInfo(
     val durationSeconds: Int?,
     val site: String?,
     val isPlaylist: Boolean,
-    val entryCount: Int,
+    val entries: List<PlaylistEntry>,
     /** Available video resolutions (short side), highest first. Empty if unknown. */
     val heights: List<Int>,
-)
+) {
+    /** Everything except private/deleted items, which can't be downloaded. */
+    fun defaultSelection(): Set<Int> = entries.filterNot { it.unavailable }.map { it.index }.toSet()
+}
 
 enum class TaskState { QUEUED, DOWNLOADING, SAVING, DONE, FAILED, CANCELLED;
     val isActive get() = this == DOWNLOADING || this == SAVING
@@ -51,6 +64,8 @@ data class DownloadTask(
     val title: String,
     val thumbnail: String?,
     val options: DownloadOptions,
+    /** Playlist positions to download, e.g. "1-3,7"; null means everything. */
+    val playlistItems: String? = null,
     val state: TaskState = TaskState.QUEUED,
     val progress: Float = 0f,
     val etaSeconds: Long = 0,
