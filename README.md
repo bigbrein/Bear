@@ -6,7 +6,7 @@ FFmpeg under the hood, via [youtubedl-android](https://github.com/JunkFood02/you
 
 Target sites: YouTube, TikTok, Instagram, X, Pinterest, Reddit (anything yt-dlp supports should work).
 
-## Status: phase 4 (logins, history, subtitles)
+## Features (1.0)
 
 - Paste a link, or share one to Bear from another app
 - Preview of the link (title, thumbnail, length, playlist size) before downloading
@@ -37,7 +37,7 @@ Known limits for now: one download at a time, no YouTube or Pinterest login.
 2. ~~MVP: background downloads with notifications, queue, format/quality picker~~
 3. ~~Playlists: choose which items to download~~
 4. ~~Logins, history, saved queue, subtitles~~
-5. Signed release APKs on GitHub Releases
+5. ~~Signed release APKs on GitHub Releases~~
 
 ## Building
 
@@ -49,6 +49,15 @@ Requires JDK 17+ and the Android SDK (platform 35).
 
 APKs land in `app/build/outputs/apk/debug/`. Use `app-arm64-v8a-debug.apk` for almost
 every modern phone. GitHub Actions also builds them on every push (see the Actions tab → artifacts).
+
+## Releasing a new version
+
+One-time setup: under the repository's Settings → Secrets and variables → Actions, add
+`BEAR_KEYSTORE_BASE64` (the signing keystore, base64-encoded) and `BEAR_KEYSTORE_PASSWORD`.
+Never commit the keystore. If it's lost, installed copies can't be updated any more.
+
+1. Raise `versionCode` and `versionName` in `app/build.gradle.kts` and push.
+2. Actions tab → Release → Run workflow.
 
 ## Install notes (Xiaomi / HyperOS)
 

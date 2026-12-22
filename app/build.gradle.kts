@@ -12,8 +12,8 @@ android {
         applicationId = "com.bigbrein.bear"
         minSdk = 29 // Android 10
         targetSdk = 35
-        versionCode = 4
-        versionName = "0.4.0"
+        versionCode = 5
+        versionName = "1.0.0"
     }
 
     // One APK per CPU type keeps size down (the Python + FFmpeg bundle is large).
@@ -27,9 +27,23 @@ android {
         }
     }
 
+    // The signing key is never in the repository. Without these variables, release APKs are unsigned.
+    val keystorePath = System.getenv("BEAR_KEYSTORE")
+    if (!keystorePath.isNullOrEmpty()) {
+        signingConfigs.create("release") {
+            storeFile = file(keystorePath)
+            storePassword = System.getenv("BEAR_KEYSTORE_PASSWORD")
+            keyAlias = "bear"
+            keyPassword = System.getenv("BEAR_KEYSTORE_PASSWORD")
+        }
+    }
+
     buildTypes {
         release {
-            isMinifyEnabled = false
+            isMinifyEnabled = true
+            isShrinkResources = true
+            proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
+            signingConfig = signingConfigs.findByName("release")
         }
     }
 

@@ -1,0 +1,65 @@
+name: Release
+
+# Run by hand: Actions tab -> Release -> Run workflow.
+# Publishes the version set in app/build.gradle.kts (versionName) as a GitHub release.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency: release
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - name: Check version and signing key
+        env:
+          GH_TOKEN: ${{ github.token }}
+          KEYSTORE_BASE64: ${{ secrets.BEAR_KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.BEAR_KEYSTORE_PASSWORD }}
+        run: |
+          if [ -z "$KEYSTORE_BASE64" ] || [ -z "$KEYSTORE_PASSWORD" ]; then
+            echo "::error::Add the BEAR_KEYSTORE_BASE64 and BEAR_KEYSTORE_PASSWORD secrets first (see README)."
+            exit 1
+          fi
+          VERSION=$(sed -n 's/.*versionName = "\([0-9.]*\)".*/\1/p' app/build.gradle.kts)
+          [ -n "$VERSION" ] || { echo "::error::Couldn't read versionName."; exit 1; }
+          if gh release view "v$VERSION" >/dev/null 2>&1; then
+            echo "::error::v$VERSION is already released. Raise versionName and versionCode first."
+            exit 1
+          fi
+          echo "VERSION=$VERSION" >> "$GITHUB_ENV"
+          echo "$KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/bear.jks"
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: 17
+      - uses: gradle/actions/setup-gradle@v4
+      - name: Test and build
+        env:
+          BEAR_KEYSTORE: ${{ runner.temp }}/bear.jks
+          BEAR_KEYSTORE_PASSWORD: ${{ secrets.BEAR_KEYSTORE_PASSWORD }}
+        run: ./gradlew testDebugUnitTest assembleRelease --no-daemon
+      - name: Verify signatures and publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          mkdir out
+          for abi in arm64-v8a armeabi-v7a x86_64 universal; do
+            cp "app/build/outputs/apk/release/app-$abi-release.apk" "out/Bear-$VERSION-$abi.apk"
+          done
+          APKSIGNER=$(ls "$ANDROID_HOME"/build-tools/*/apksigner | sort -V | tail -1)
+          for apk in out/*.apk; do "$APKSIGNER" verify "$apk"; done
+          gh release create "v$VERSION" out/*.apk --target "$GITHUB_SHA" --title "Bear $VERSION" --generate-notes \
+            --notes "Most phones need the **arm64-v8a** file. If it won't install, use **universal**."
+      - name: Keep the mapping file for reading crash reports
+        uses: actions/upload-artifact@v4
+        with:
+          name: mapping
+          path: app/build/outputs/mapping/release/mapping.txt
+      - name: Remove the signing key
+        if: always()
+        run: rm -f "$RUNNER_TEMP/bear.jks"
