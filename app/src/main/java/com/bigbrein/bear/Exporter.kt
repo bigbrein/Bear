@@ -9,6 +9,8 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.io.File
 
+data class SavedFile(val path: String, val uri: Uri, val mime: String)
+
 /**
  * Moves finished files from the app's private cache into the public
  * Download/Bear folder using MediaStore (no storage permission needed on Android 10+).
@@ -31,22 +33,20 @@ object Exporter {
         } == true
     }
 
-    suspend fun exportAll(context: Context, workDir: File): List<String> = withContext(Dispatchers.IO) {
-        val saved = mutableListOf<String>()
+    suspend fun exportAll(context: Context, workDir: File): List<SavedFile> = withContext(Dispatchers.IO) {
+        val saved = mutableListOf<SavedFile>()
         workDir.walkTopDown()
             .filter { it.isFile && !isLeftover(it) }
             .forEach { file ->
                 val subDir = file.parentFile!!.relativeTo(workDir).path
                 val relativePath = if (subDir.isEmpty()) "$ROOT/" else "$ROOT/$subDir/"
-                if (copyToDownloads(context, file, relativePath) != null) {
-                    saved += relativePath + file.name
-                }
+                copyToDownloads(context, file, relativePath)?.let { saved += it }
             }
         workDir.deleteRecursively()
         saved
     }
 
-    private fun copyToDownloads(context: Context, file: File, relativePath: String): Uri? {
+    private fun copyToDownloads(context: Context, file: File, relativePath: String): SavedFile? {
         val resolver = context.contentResolver
         val mime = MimeTypeMap.getSingleton()
             .getMimeTypeFromExtension(file.extension.lowercase()) ?: "application/octet-stream"
@@ -63,7 +63,7 @@ object Exporter {
             values.clear()
             values.put(MediaStore.MediaColumns.IS_PENDING, 0)
             resolver.update(uri, values, null, null)
-            uri
+            SavedFile(relativePath + file.name, uri, mime)
         } catch (e: Exception) {
             resolver.delete(uri, null, null)
             null

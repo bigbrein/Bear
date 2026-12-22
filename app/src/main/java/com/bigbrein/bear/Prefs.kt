@@ -1,6 +1,7 @@
 package com.bigbrein.bear
 
 import android.content.Context
+import java.util.Locale
 
 /** Remembers the last-used download options. */
 object Prefs {
@@ -15,6 +16,10 @@ object Prefs {
                 .getOrDefault(AudioFormat.MP3),
             audioQuality = runCatching { AudioQuality.valueOf(p.getString("audioQuality", null)!!) }
                 .getOrDefault(AudioQuality.BEST),
+            subtitles = runCatching { Subtitles.valueOf(p.getString("subtitles", null)!!) }
+                .getOrDefault(Subtitles.OFF),
+            subtitleLanguages = p.getString("subtitleLanguages", null) ?: Locale.getDefault().toLanguageTag()
+                .substringBefore('-'),
         )
     }
 
@@ -24,6 +29,8 @@ object Prefs {
             .putInt("maxHeight", o.maxHeight ?: 0)
             .putString("audioFormat", o.audioFormat.name)
             .putString("audioQuality", o.audioQuality.name)
+            .putString("subtitles", o.subtitles.name)
+            .putString("subtitleLanguages", o.subtitleLanguages)
             .apply()
     }
 }

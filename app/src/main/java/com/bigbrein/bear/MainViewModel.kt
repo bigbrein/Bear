@@ -13,12 +13,14 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import java.util.UUID
 
+enum class Screen { MAIN, PLAYLIST, HISTORY, ACCOUNTS }
+
 data class UiState(
     val url: String = "",
     val info: MediaInfo? = null,
     /** Chosen playlist positions (1-based). Only meaningful when [info] is a playlist. */
     val selected: Set<Int> = emptySet(),
-    val pickerOpen: Boolean = false,
+    val screen: Screen = Screen.MAIN,
     val fetching: Boolean = false,
     val fetchError: String? = null,
     val options: DownloadOptions = DownloadOptions(),
@@ -62,8 +64,13 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
 
     fun setUrl(url: String) {
         if (url == _state.value.url) return
-        _state.update { it.copy(url = url, info = null, selected = emptySet(), pickerOpen = false, fetchError = null) }
+        _state.update { it.copy(url = url, info = null, selected = emptySet(), screen = Screen.MAIN, fetchError = null) }
         scheduleFetch(600)
+    }
+
+    /** Looks the link up again, e.g. after logging in. */
+    fun retryLookup() {
+        if (_state.value.fetchError != null) scheduleFetch(0)
     }
 
     /** Pulls the first http(s) link out of shared text like "Check this out https://…". */
@@ -93,7 +100,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 throw e
             } catch (e: Exception) {
                 if (_state.value.url.trim() == url) {
-                    _state.update { it.copy(fetching = false, fetchError = friendlyError(e)) }
+                    _state.update { it.copy(fetching = false, fetchError = friendlyError(e, url)) }
                 }
             } finally {
                 if (fetchProcessId == pid) fetchProcessId = null
@@ -102,7 +109,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     fun setSelected(items: Set<Int>) = _state.update { it.copy(selected = items) }
-    fun setPickerOpen(open: Boolean) = _state.update { it.copy(pickerOpen = open) }
+    fun show(screen: Screen) = _state.update { it.copy(screen = screen) }
 
     fun setOptions(change: (DownloadOptions) -> DownloadOptions) {
         _state.update { it.copy(options = change(it.options)) }

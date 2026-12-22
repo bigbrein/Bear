@@ -6,15 +6,20 @@ FFmpeg under the hood, via [youtubedl-android](https://github.com/JunkFood02/you
 
 Target sites: YouTube, TikTok, Instagram, X, Pinterest, Reddit (anything yt-dlp supports should work).
 
-## Status: phase 3 (playlists)
+## Status: phase 4 (logins, history, subtitles)
 
 - Paste a link, or share one to Bear from another app
 - Preview of the link (title, thumbnail, length, playlist size) before downloading
 - Video: Best, 4K, 1440p, 1080p, 720p, 480p or 360p (only resolutions the link has), saved as mp4
+- Subtitles embedded in the video: the uploader's, optionally falling back to automatic captions
+- Accounts: log in to Instagram, X, TikTok or Reddit on the site's own page. The login stays on the
+  phone and is only used for links to that site
+- History of saved files: open, share, remove from the list or delete
 - Audio: MP3, M4A or Opus at Best/320/192/128 kbps, with tags (and cover art for MP3/M4A)
 - Your last-used options are remembered
 - Download queue that runs in the background (foreground service) with a progress
   notification, a Cancel action and a "finished"/"failed" notification per download
+- The queue is saved, and unfinished downloads resume when you reopen Bear
 - Cancel, retry and remove per download; "Clear finished"
 - Choose which playlist items to download: tick them, or type numbers like `1-20, 35`
 - Playlist links download the chosen items into a folder named after the playlist, showing
@@ -24,15 +29,14 @@ Target sites: YouTube, TikTok, Instagram, X, Pinterest, Reddit (anything yt-dlp 
 - Prompt to exempt Bear from battery optimization so the phone doesn't kill downloads
 - Files are saved to `Download/Bear`
 
-Known limits for now: the queue isn't saved if Android kills the app, one download at a
-time, no history after the queue is cleared, no cookies/login.
+Known limits for now: one download at a time, no YouTube or Pinterest login.
 
 ## Roadmap
 
 1. ~~Proof of concept~~
 2. ~~MVP: background downloads with notifications, queue, format/quality picker~~
 3. ~~Playlists: choose which items to download~~
-4. Polish: history, presets, cookies (for Instagram/X/private content), subtitles, settings
+4. ~~Logins, history, saved queue, subtitles~~
 5. Signed release APKs on GitHub Releases
 
 ## Building

@@ -123,28 +123,36 @@ class DownloadService : Service() {
             } else {
                 // yt-dlp exits with an error if any playlist item failed; keep what did download.
                 val saved = saveFrom(Engine.workDir(this, id), id)
-                finish(id, saved, errorMessage = friendlyError(e))
+                finish(id, saved, errorMessage = friendlyError(e, task.url))
             }
         } finally {
             DownloadQueue.clearCancelRequest(id)
         }
     }
 
-    private suspend fun saveFrom(dir: java.io.File, id: String): List<String> {
+    private suspend fun saveFrom(dir: java.io.File, id: String): List<SavedFile> {
         if (!dir.exists()) return emptyList()
         DownloadQueue.update(id) { it.copy(state = TaskState.SAVING) }
         notifyProgress(id)
-        return Exporter.exportAll(this, dir)
+        val saved = Exporter.exportAll(this, dir)
+        val task = DownloadQueue.get(id)
+        val now = System.currentTimeMillis()
+        History.add(saved.map {
+            // A playlist's thumbnail would be wrong for most of its files.
+            HistoryItem(it.uri.toString(), it.path.substringAfterLast('/'), it.mime, task?.url.orEmpty(),
+                task?.thumbnail.takeIf { saved.size == 1 }, now)
+        })
+        return saved
     }
 
-    private fun finish(id: String, saved: List<String>, errorMessage: String?) {
+    private fun finish(id: String, saved: List<SavedFile>, errorMessage: String?) {
         DownloadQueue.update(id) {
             when {
                 saved.isNotEmpty() && errorMessage == null ->
-                    it.copy(state = TaskState.DONE, progress = 1f, savedFiles = saved,
-                        message = if (saved.size == 1) "Saved to ${saved[0]}" else "Saved ${saved.size} files")
+                    it.copy(state = TaskState.DONE, progress = 1f,
+                        message = if (saved.size == 1) "Saved to ${saved[0].path}" else "Saved ${saved.size} files")
                 saved.isNotEmpty() ->
-                    it.copy(state = TaskState.DONE, progress = 1f, savedFiles = saved,
+                    it.copy(state = TaskState.DONE, progress = 1f,
                         message = "Saved ${saved.size} file(s); some items failed: $errorMessage")
                 else ->
                     it.copy(state = TaskState.FAILED, message = errorMessage ?: "No file was produced")
@@ -173,10 +181,21 @@ class DownloadService : Service() {
     }
 }
 
+private val loginNeeded =
+    Regex("log(ged)?[ -]?in|sign in|cookies|registered users|authenticat|empty media response", RegexOption.IGNORE_CASE)
+
 /** yt-dlp prints "ERROR: ..." lines; show the last one instead of the whole log. */
-fun friendlyError(e: Exception): String {
+fun friendlyError(e: Exception, url: String): String {
     val msg = e.message.orEmpty()
-    return msg.lines().lastOrNull { it.contains("ERROR") }?.substringAfter("ERROR:")?.trim()
+    val short = msg.lines().lastOrNull { it.contains("ERROR") }?.substringAfter("ERROR:")?.trim()
         ?: msg.lines().firstOrNull { it.isNotBlank() }?.take(300)
         ?: e.javaClass.simpleName
+    val site = Site.forUrl(url)
+    if (site == null || !loginNeeded.containsMatchIn(short)) return short
+    return if (Accounts.isLoggedIn(site)) {
+        "${site.label} refused this link. Your account may not have access, or try logging out and in again " +
+            "under Accounts. ($short)"
+    } else {
+        "${site.label} may need you to log in. Do that under Accounts, then try again. ($short)"
+    }
 }

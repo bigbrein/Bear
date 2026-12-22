@@ -15,15 +15,33 @@ enum class AudioQuality(val ytdlpValue: String, val label: String) {
     K128("128K", "128 kbps"),
 }
 
+enum class Subtitles(val label: String) {
+    OFF("Off"),
+    /** Only subtitles the uploader provided. */
+    MANUAL("On"),
+    /** Falls back to the site's automatic captions. */
+    AUTO("On + auto-generated"),
+}
+
 /** [maxHeight] is the video's short side (e.g. 1080 for 1080p); null means best available. */
 data class DownloadOptions(
     val mode: Mode = Mode.VIDEO,
     val maxHeight: Int? = null,
     val audioFormat: AudioFormat = AudioFormat.MP3,
     val audioQuality: AudioQuality = AudioQuality.BEST,
+    val subtitles: Subtitles = Subtitles.OFF,
+    /** Comma-separated language codes, e.g. "en, id". */
+    val subtitleLanguages: String = "en",
 ) {
+    /** yt-dlp's --sub-langs value: each language plus regional variants like en-US or zh-Hans. */
+    fun subtitlePattern(): String = subtitleLanguages.split(',', ' ')
+        .filter { it.matches(Regex("[A-Za-z]{2,3}(-[A-Za-z0-9]+)*")) }
+        .ifEmpty { listOf("en") }
+        .joinToString(",") { "$it,$it-orig,$it-([A-Z][A-Z]|Han[st])" }
+
     fun describe(): String = when (mode) {
-        Mode.VIDEO -> "Video · " + (maxHeight?.let { "${it}p" } ?: "Best")
+        Mode.VIDEO -> "Video · " + (maxHeight?.let { "${it}p" } ?: "Best") +
+            (if (subtitles != Subtitles.OFF) " · Subtitles" else "")
         Mode.AUDIO -> "Audio · ${audioFormat.label} · ${audioQuality.label}"
     }
 }
@@ -72,7 +90,6 @@ data class DownloadTask(
     /** "3/20" while downloading a playlist. */
     val playlistItem: String? = null,
     val message: String? = null,
-    val savedFiles: List<String> = emptyList(),
 )
 
 fun formatDuration(seconds: Long): String {

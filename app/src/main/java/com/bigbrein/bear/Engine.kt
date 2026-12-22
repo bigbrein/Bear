@@ -76,7 +76,10 @@ object Engine {
                 addOption("--no-playlist")
                 addOption("--no-warnings")
             }
-            val response = YoutubeDL.getInstance().execute(request, processId)
+            val response = Accounts.withCookieFile(context, url) { cookies ->
+                cookies?.let { request.addOption("--cookies", it.absolutePath) }
+                YoutubeDL.getInstance().execute(request, processId)
+            }
             parseInfo(JSONObject(response.out))
         }
 
@@ -179,6 +182,15 @@ object Engine {
                     val res = options.maxHeight?.let { "res:$it" } ?: "res"
                     addOption("-S", "$res,ext:mp4:m4a")
                     addOption("--merge-output-format", "mp4")
+                    if (options.subtitles != Subtitles.OFF) {
+                        addOption("--embed-subs")
+                        // Needed explicitly: with auto captions on, the uploader's own are otherwise ignored.
+                        addOption("--write-subs")
+                        addOption("--compat-options", "no-keep-subs") // don't leave .vtt files behind
+                        if (options.subtitles == Subtitles.AUTO) addOption("--write-auto-subs")
+                        addOption("--sub-langs", options.subtitlePattern())
+                        addOption("--sub-format", "vtt/srt/best")
+                    }
                 }
                 Mode.AUDIO -> {
                     addOption("-f", "ba/b")
@@ -194,8 +206,11 @@ object Engine {
         }
 
         updateLock.withLock { } // wait for any running update to finish
-        YoutubeDL.getInstance().execute(request, processId) { progress, eta, line ->
-            onProgress(progress, eta, line)
+        Accounts.withCookieFile(context, url) { cookies ->
+            cookies?.let { request.addOption("--cookies", it.absolutePath) }
+            YoutubeDL.getInstance().execute(request, processId) { progress, eta, line ->
+                onProgress(progress, eta, line)
+            }
         }
         workDir
     }

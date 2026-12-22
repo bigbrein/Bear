@@ -20,6 +20,14 @@ object DownloadQueue {
     fun nextQueued() = _tasks.value.firstOrNull { it.state == TaskState.QUEUED }
     fun queuedCount() = _tasks.value.count { it.state == TaskState.QUEUED }
 
+    /** Called once at startup with the queue saved last time. */
+    fun restore(tasks: List<DownloadTask>) { _tasks.value = tasks }
+
+    /** Continues downloads left over from last time. Call only while the app is on screen. */
+    fun resumeIfNeeded(context: Context) {
+        if (nextQueued() != null && _tasks.value.none { it.state.isActive }) DownloadService.start(context)
+    }
+
     fun enqueue(context: Context, task: DownloadTask) {
         _tasks.update { it + task }
         DownloadService.start(context)
@@ -52,7 +60,7 @@ object DownloadQueue {
     fun retry(context: Context, id: String) {
         update(id) {
             it.copy(state = TaskState.QUEUED, progress = 0f, etaSeconds = 0, playlistItem = null,
-                message = null, savedFiles = emptyList())
+                message = null)
         }
         DownloadService.start(context)
     }

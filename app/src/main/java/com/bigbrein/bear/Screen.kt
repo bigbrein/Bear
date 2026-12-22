@@ -72,13 +72,24 @@ fun BearScreen(vm: MainViewModel) {
     LaunchedEffect(Unit) { vm.messages.collect { snackbar.showSnackbar(it) } }
 
     val playlist = s.info
-    if (s.pickerOpen && playlist != null) {
-        PlaylistPicker(playlist, s.selected, onSelect = vm::setSelected, onDone = { vm.setPickerOpen(false) })
-        return
+    val back = { vm.show(Screen.MAIN) }
+    when (s.screen) {
+        Screen.PLAYLIST -> if (playlist != null) {
+            PlaylistPicker(playlist, s.selected, onSelect = vm::setSelected, onDone = back)
+            return
+        }
+        Screen.HISTORY -> return HistoryScreen(onBack = back)
+        Screen.ACCOUNTS -> return AccountsScreen(onBack = { back(); vm.retryLookup() })
+        Screen.MAIN -> Unit
     }
 
     Scaffold(
-        topBar = { TopAppBar(title = { Text("Bear") }) },
+        topBar = { 
+            TopAppBar(title = { Text("Bear") }, actions = {
+                TextButton(onClick = { vm.show(Screen.HISTORY) }) { Text("History") }
+                TextButton(onClick = { vm.show(Screen.ACCOUNTS) }) { Text("Accounts") }
+            })
+        },
         snackbarHost = { SnackbarHost(snackbar) },
     ) { padding ->
         Column(
@@ -108,7 +119,7 @@ fun BearScreen(vm: MainViewModel) {
                 },
             )
 
-            if (s.url.isNotBlank()) PreviewCard(s, onChooseItems = { vm.setPickerOpen(true) })
+            if (s.url.isNotBlank()) PreviewCard(s, onChooseItems = { vm.show(Screen.PLAYLIST) })
 
             OptionsSection(s.options, s.info, vm::setOptions)
 
@@ -252,6 +263,22 @@ private fun OptionsSection(
                     FilterChip(selected = o.maxHeight == h, onClick = { onChange { it.copy(maxHeight = h) } },
                         label = { Text(if (h == 2160) "4K" else "${h}p") })
                 }
+            }
+            Text("Subtitles", style = MaterialTheme.typography.labelLarge)
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Subtitles.entries.forEach { sub ->
+                    FilterChip(selected = o.subtitles == sub, onClick = { onChange { it.copy(subtitles = sub) } },
+                        label = { Text(sub.label) })
+                }
+            }
+            if (o.subtitles != Subtitles.OFF) {
+                OutlinedTextField(
+                    value = o.subtitleLanguages,
+                    onValueChange = { text -> onChange { it.copy(subtitleLanguages = text) } },
+                    label = { Text("Subtitle languages, e.g. en, id") },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth(),
+                )
             }
         }
         Mode.AUDIO -> {
